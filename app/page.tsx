@@ -65,14 +65,21 @@ export default function SimplyTask() {
   const [dueDate, setDueDate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<FilterType>('all');
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   
   const [timeLeft, setTimeLeft] = useState(1500);
   const [isActive, setIsActive] = useState(false);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   // --- PERSISTENCE ---
   useEffect(() => {
     localStorage.setItem('simply-task-ultra-v5', JSON.stringify(tasks));
   }, [tasks]);
+
+  // --- HYDRATION CHECK ---
+  useEffect(() => {
+    setIsHydrated(true);
+  }, []);
 
   // --- TIMER LOGIC (Fixed Interval) ---
   useEffect(() => {
@@ -210,9 +217,9 @@ export default function SimplyTask() {
           <div className="bg-[#171717] border border-[#2e2e2e] rounded-xl p-6 relative overflow-hidden">
              <div className="relative z-10">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-[#666]">Tasks Finished</p>
-                <h2 className="text-3xl font-medium tracking-tighter">{stats.done}<span className="text-sm text-[#666] ml-2">/ {stats.total}</span></h2>
+                <h2 className="text-3xl font-medium tracking-tighter">{isHydrated ? stats.done : '0'}<span className="text-sm text-[#666] ml-2">/ {isHydrated ? stats.total : '0'}</span></h2>
              </div>
-             <div className="absolute bottom-0 left-0 h-1 bg-[#3ecf8e] transition-all duration-500" style={{width: `${stats.percent}%`}} />
+             <div className="absolute bottom-0 left-0 h-1 bg-[#3ecf8e] transition-all duration-500" style={{width: `${isHydrated ? stats.percent : 0}%`}} />
           </div>
 
           <div className="bg-[#171717] border border-[#2e2e2e] rounded-xl p-6 flex items-center justify-center">
@@ -231,7 +238,7 @@ export default function SimplyTask() {
                  const count = f === 'all' ? stats.total : f === 'pending' ? stats.total - stats.done : stats.done;
                  return (
                    <button key={f} onClick={() => setFilter(f as FilterType)} className={`px-4 py-1.5 rounded-md text-xs font-medium capitalize transition-all ${filter === f ? 'bg-[#2e2e2e] text-white shadow-sm' : 'text-[#666] hover:text-[#ededed]'}`}>
-                     {f} ({count})
+                     {f} ({isHydrated ? count : '0'})
                    </button>
                  );
                })}
@@ -301,7 +308,7 @@ export default function SimplyTask() {
           <div className="divide-y divide-[#2e2e2e]">
             {filteredTasks.length > 0 ? filteredTasks.map((task) => {
               const cat = CATEGORIES.find(c => c.id === task.category);
-              const isExpanded = false; // Expand functionality not implemented
+              const isExpanded = expandedId === task.id;
               const subTaskCount = task.subTasks.length;
               const dueLabel = task.dueDate === 'No date' ? 'No date' : task.dueDate;
               const subTaskLabel = subTaskCount > 0 ? `${subTaskCount} subtask${subTaskCount > 1 ? 's' : ''}` : 'No subtask';
@@ -340,36 +347,60 @@ export default function SimplyTask() {
                         <button onClick={(e) => { e.stopPropagation(); deleteSingleTask(task.id); }} className="text-[#666] hover:text-rose-500 transition-colors">
                           <Trash2 size={16} />
                         </button>
-                        {isExpanded ? <ChevronDown size={16} className="text-[#3ecf8e]" /> : <ChevronRight size={16} className="text-[#666]" />}
+                        <button onClick={() => setExpandedId(expandedId === task.id ? null : task.id)} className="text-[#666] hover:text-[#3ecf8e] transition-colors">
+                          {isExpanded ? <ChevronDown size={16} className="text-[#3ecf8e]" /> : <ChevronRight size={16} />}
+                        </button>
                       </div>
                     </div>
                   </div>
 
                   {isExpanded && (
-                    <div className="px-20 pb-8 space-y-4">
-                      <div className="h-px bg-[#2e2e2e] w-full mb-6" />
-                      {task.subTasks.map(st => (
-                        <div key={st.id} className="flex items-center gap-3">
-                          <button onClick={() => {
-                            setTasks(prev => prev.map(t => t.id === task.id ? {
-                              ...t, subTasks: t.subTasks.map(s => s.id === st.id ? {...s, completed: !s.completed} : s)
-                            } : t))
-                          }} className={`w-4 h-4 rounded-full border flex items-center justify-center ${st.completed ? 'bg-[#3ecf8e] border-[#3ecf8e] text-black' : 'border-[#2e2e2e]'}`}>
-                            {st.completed && <CheckCheck size={10} />}
-                          </button>
-                          <span className={`text-xs ${st.completed ? 'line-through text-[#444]' : 'text-[#999]'}`}>{st.text}</span>
+                    <div className="px-8 pb-8 bg-[#1a1a1a] border-t border-[#2e2e2e]">
+                      <div className="ml-10 pt-6 space-y-6">
+                        {/* Task Metadata */}
+                        <div className="flex items-center gap-3 text-[10px] text-[#666] uppercase tracking-widest font-bold">
+                          <span className="px-2.5 py-1 rounded-full bg-[#2e2e2e]">{task.priority}</span>
+                          <span className="flex items-center gap-1">
+                            <Calendar size={10} />{dueLabel}
+                          </span>
+                          <span>CREATED {task.createdAt}</span>
+                          {cat && (
+                            <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full ${cat.bg} ${cat.color} border ${cat.border}`}>
+                              <cat.icon size={10}/>
+                              <span>{task.category}</span>
+                            </div>
+                          )}
                         </div>
-                      ))}
-                      <input 
-                        onKeyDown={(e) => {
-                          if(e.key === 'Enter') {
-                            addSubTask(task.id, e.currentTarget.value);
-                            e.currentTarget.value = "";
-                          }
-                        }}
-                        placeholder="Add a sub-step and press Enter..." 
-                        className="w-full bg-[#0a0a0a] border border-[#2e2e2e] rounded-md px-4 py-2 text-xs outline-none focus:border-[#3ecf8e] text-[#ededed]"
-                      />
+
+                        {/* Sub-tasks */}
+                        <div className="space-y-4">
+                          <div className="h-px bg-[#2e2e2e]" />
+                          {task.subTasks.map(st => (
+                            <div key={st.id} className="flex items-center gap-3 group">
+                              <button onClick={() => {
+                                setTasks(prev => prev.map(t => t.id === task.id ? {
+                                  ...t, subTasks: t.subTasks.map(s => s.id === st.id ? {...s, completed: !s.completed} : s)
+                                } : t))
+                              }} className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${st.completed ? 'bg-[#3ecf8e] border-[#3ecf8e] text-black' : 'border-[#2e2e2e] group-hover:border-[#3ecf8e]'}`}>
+                                {st.completed && <CheckCheck size={12} />}
+                              </button>
+                              <span className={`text-sm ${st.completed ? 'line-through text-[#444]' : 'text-[#999]'}`}>{st.text}</span>
+                            </div>
+                          ))}
+                          
+                          {/* Add Sub-step Input */}
+                          <input 
+                            onKeyDown={(e) => {
+                              if(e.key === 'Enter') {
+                                addSubTask(task.id, e.currentTarget.value);
+                                e.currentTarget.value = "";
+                              }
+                            }}
+                            placeholder="Add a sub-step..." 
+                            className="w-full bg-[#0a0a0a] border border-[#2e2e2e] rounded-lg px-4 py-2.5 text-sm outline-none focus:border-[#3ecf8e] text-[#ededed] placeholder:text-[#444] transition-all mt-2"
+                          />
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
