@@ -1,17 +1,14 @@
 "use client";
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
-  Plus, Trash2, CheckCircle, Circle, Pencil, Save, 
-  ListTodo, CheckCheck, Clock, X, LayoutDashboard,
-  Search, Briefcase, User, Heart, ShoppingCart, Tag,
-  Zap, Coffee, Timer, ChevronRight, ChevronDown, Calendar,
-  Play, Pause, RotateCcw, Sparkles, Command, LucideIcon
+  Plus, Trash2, ListTodo, CheckCheck, Search, Briefcase, 
+  User, Heart, ShoppingCart, Timer, ChevronRight, ChevronDown, 
+  Calendar, RotateCcw, Sparkles, Command, LucideIcon
 } from 'lucide-react';
 
 // --- TYPES & MODELS ---
 type Priority = 'low' | 'medium' | 'high';
 type Category = 'work' | 'personal' | 'health' | 'shopping';
-type Energy = 'low' | 'high';
 
 interface SubTask {
   id: number;
@@ -25,7 +22,6 @@ interface Task {
   completed: boolean;
   priority: Priority;
   category: Category;
-  energy: Energy;
   dueDate: string;
   subTasks: SubTask[];
   createdAt: string;
@@ -50,31 +46,30 @@ const CATEGORIES: CategoryConfig[] = [
 
 export default function SimplyTask() {
   // --- STATE ---
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasks, setTasks] = useState<Task[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('simply-task-ultra-v5');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch (e) {
+          console.error("Failed to parse tasks", e);
+        }
+      }
+    }
+    return [];
+  });
   const [input, setInput] = useState("");
   const [priority, setPriority] = useState<Priority>('medium');
   const [category, setCategory] = useState<Category>('work');
-  const [energy, setEnergy] = useState<Energy>('high');
   const [dueDate, setDueDate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<FilterType>('all');
-  const [expandedId, setExpandedId] = useState<number | null>(null);
   
   const [timeLeft, setTimeLeft] = useState(1500);
   const [isActive, setIsActive] = useState(false);
 
   // --- PERSISTENCE ---
-  useEffect(() => {
-    const saved = localStorage.getItem('simply-task-ultra-v5');
-    if (saved) {
-      try {
-        setTasks(JSON.parse(saved));
-      } catch (e) {
-        console.error("Failed to parse tasks", e);
-      }
-    }
-  }, []);
-
   useEffect(() => {
     localStorage.setItem('simply-task-ultra-v5', JSON.stringify(tasks));
   }, [tasks]);
@@ -84,11 +79,14 @@ export default function SimplyTask() {
     let interval: NodeJS.Timeout | null = null;
     if (isActive && timeLeft > 0) {
       interval = setInterval(() => {
-        setTimeLeft((prev) => prev - 1);
+        setTimeLeft((prev) => {
+          const newTime = prev - 1;
+          if (newTime === 0) {
+            setIsActive(false);
+          }
+          return newTime;
+        });
       }, 1000);
-    } else if (timeLeft === 0) {
-      setIsActive(false);
-      // Optional: Add notification sound here
     }
     return () => {
       if (interval) clearInterval(interval);
@@ -106,7 +104,6 @@ export default function SimplyTask() {
       completed: false,
       priority,
       category,
-      energy,
       dueDate: dueDate || "No date",
       subTasks: [],
       createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -185,23 +182,28 @@ export default function SimplyTask() {
 
         {/* DASHBOARD GRID */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="md:col-span-2 bg-[#171717] border border-[#2e2e2e] rounded-xl p-6 flex items-center justify-between shadow-sm">
-            <div className="flex items-center gap-5">
-              <div className={`w-14 h-14 rounded-full flex items-center justify-center border-2 transition-all ${isActive ? 'border-[#3ecf8e] text-[#3ecf8e] animate-pulse' : 'border-[#2e2e2e] text-[#666]'}`}>
-                <Timer size={24} />
+          <div className="md:col-span-2 bg-[#171717] border border-[#2e2e2e] rounded-xl p-6 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+              <div className="flex items-center gap-5">
+                <div className={`w-14 h-14 rounded-full flex items-center justify-center border-2 transition-all ${isActive ? 'border-[#3ecf8e] text-[#3ecf8e] animate-pulse' : 'border-[#2e2e2e] text-[#666]'}`}>
+                  <Timer size={24} />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#666]">Session Timer</p>
+                  <h2 className="text-4xl font-mono font-semibold tracking-tight text-white">{formatTime(timeLeft)}</h2>
+                  <p className="max-w-sm text-[12px] text-[#888] leading-5 mt-2">
+                    This focus timer is set to 25 minutes in this build. Tap reset to restart the session.
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#666]">Session Timer</p>
-                <h2 className="text-3xl font-mono font-medium tracking-tighter">{formatTime(timeLeft)}</h2>
+              <div className="flex items-center gap-3">
+                <button onClick={() => setIsActive(!isActive)} className="px-6 py-3 bg-[#2e2e2e] hover:bg-[#303030] border border-[#2e2e2e] rounded-xl transition-all text-sm font-semibold">
+                  {isActive ? 'Pause' : 'Resume'}
+                </button>
+                <button onClick={() => {setIsActive(false); setTimeLeft(1500)}} className="w-12 h-12 rounded-xl bg-[#141414] border border-[#2e2e2e] flex items-center justify-center text-[#999] hover:text-white transition-colors">
+                  <RotateCcw size={18} />
+                </button>
               </div>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => setIsActive(!isActive)} className="px-4 py-2 bg-[#2e2e2e] hover:bg-[#3e3e3e] border border-[#3e3e3e] rounded-lg transition-all text-sm font-medium">
-                {isActive ? 'Pause' : 'Resume'}
-              </button>
-              <button onClick={() => {setIsActive(false); setTimeLeft(1500)}} className="p-2 text-[#666] hover:text-white transition-colors">
-                <RotateCcw size={18} />
-              </button>
             </div>
           </div>
 
@@ -225,11 +227,14 @@ export default function SimplyTask() {
           
           <div className="p-4 border-b border-[#2e2e2e] bg-[#1a1a1a] flex flex-wrap items-center justify-between gap-4">
             <div className="flex gap-1 bg-[#0a0a0a] p-1 rounded-lg border border-[#2e2e2e]">
-               {['all', 'pending', 'completed'].map(f => (
-                 <button key={f} onClick={() => setFilter(f as FilterType)} className={`px-4 py-1.5 rounded-md text-xs font-medium capitalize transition-all ${filter === f ? 'bg-[#2e2e2e] text-white shadow-sm' : 'text-[#666] hover:text-[#ededed]'}`}>
-                   {f}
-                 </button>
-               ))}
+               {['all', 'pending', 'completed'].map(f => {
+                 const count = f === 'all' ? stats.total : f === 'pending' ? stats.total - stats.done : stats.done;
+                 return (
+                   <button key={f} onClick={() => setFilter(f as FilterType)} className={`px-4 py-1.5 rounded-md text-xs font-medium capitalize transition-all ${filter === f ? 'bg-[#2e2e2e] text-white shadow-sm' : 'text-[#666] hover:text-[#ededed]'}`}>
+                     {f} ({count})
+                   </button>
+                 );
+               })}
             </div>
             <div className="relative flex-1 max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#666]" size={14} />
@@ -244,7 +249,7 @@ export default function SimplyTask() {
 
           <div className="p-8 border-b border-[#2e2e2e]">
             <form onSubmit={addTask} className="space-y-6">
-              <div className="flex items-center gap-4">
+              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                 <div className="flex-1 border-b border-[#2e2e2e] focus-within:border-[#3ecf8e] transition-all pb-2">
                   <input 
                     value={input}
@@ -257,16 +262,22 @@ export default function SimplyTask() {
                   <Plus size={18}/> New Task
                 </button>
               </div>
-              
+              <p className="text-[11px] text-[#666]">Tip: Tap any task to reveal its sub-steps, then type a subtask and press Enter to add it.</p>
               <div className="flex flex-wrap items-center gap-6">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold text-[#666] uppercase tracking-tighter">Due</span>
-                  <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="bg-transparent text-[#ededed] text-xs font-medium outline-none border border-[#2e2e2e] p-1.5 rounded" />
+                  <input
+                    type="text"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    placeholder="dd/mm/yyyy"
+                    className="bg-[#0a0a0a] text-[#ededed] text-xs font-medium outline-none border border-[#2e2e2e] p-2 rounded-lg min-w-[140px]"
+                  />
                 </div>
 
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold text-[#666] uppercase tracking-tighter">Priority</span>
-                  <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className="bg-transparent text-[#ededed] text-xs font-medium outline-none cursor-pointer">
+                  <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className="bg-[#0a0a0a] text-[#ededed] text-xs font-bold outline-none cursor-pointer border border-[#2e2e2e] rounded-lg px-3 py-2">
                     <option className="bg-[#1a1a1a]" value="low">Low</option>
                     <option className="bg-[#1a1a1a]" value="medium">Medium</option>
                     <option className="bg-[#1a1a1a]" value="high">High</option>
@@ -277,16 +288,11 @@ export default function SimplyTask() {
                   <span className="text-[10px] font-bold text-[#666] uppercase tracking-tighter">Category</span>
                   <div className="flex gap-2">
                     {CATEGORIES.map(cat => (
-                      <button key={cat.id} type="button" onClick={() => setCategory(cat.id)} className={`p-2 rounded-lg border transition-all ${category === cat.id ? `${cat.bg} ${cat.color} ${cat.border}` : 'bg-transparent border-[#2e2e2e] text-[#666]'}`}>
-                        <cat.icon size={14} />
+                      <button key={cat.id} type="button" onClick={() => setCategory(cat.id)} className={`w-9 h-9 rounded-xl border transition-all flex items-center justify-center ${category === cat.id ? `${cat.bg} ${cat.color} ${cat.border}` : 'bg-[#0f0f0f] border-[#2e2e2e] text-[#666]'}`}>
+                        <cat.icon size={16} />
                       </button>
                     ))}
                   </div>
-                </div>
-
-                <div className="flex items-center gap-2 ml-auto">
-                  <button type="button" onClick={() => setEnergy('high')} className={`p-1.5 rounded border transition-all ${energy === 'high' ? 'text-amber-500 border-amber-500/30 bg-amber-500/10' : 'text-[#444] border-[#2e2e2e]'}`}><Zap size={14}/></button>
-                  <button type="button" onClick={() => setEnergy('low')} className={`p-1.5 rounded border transition-all ${energy === 'low' ? 'text-blue-500 border-blue-500/30 bg-blue-500/10' : 'text-[#444] border-[#2e2e2e]'}`}><Coffee size={14}/></button>
                 </div>
               </div>
             </form>
@@ -295,37 +301,42 @@ export default function SimplyTask() {
           <div className="divide-y divide-[#2e2e2e]">
             {filteredTasks.length > 0 ? filteredTasks.map((task) => {
               const cat = CATEGORIES.find(c => c.id === task.category);
-              const isExpanded = expandedId === task.id;
+              const isExpanded = false; // Expand functionality not implemented
+              const subTaskCount = task.subTasks.length;
+              const dueLabel = task.dueDate === 'No date' ? 'No date' : task.dueDate;
+              const subTaskLabel = subTaskCount > 0 ? `${subTaskCount} subtask${subTaskCount > 1 ? 's' : ''}` : 'No subtask';
 
               return (
                 <div key={task.id} className={`group hover:bg-[#1a1a1a] transition-all ${task.completed ? 'opacity-60' : ''}`}>
-                  <div className="px-8 py-5 flex items-center gap-6">
-                    <button 
-                      onClick={() => toggleComplete(task.id)} 
-                      className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all ${task.completed ? 'bg-[#3ecf8e] border-[#3ecf8e] text-black' : 'border-[#2e2e2e] hover:border-[#3ecf8e]'}`}
-                    >
-                      {task.completed && <CheckCheck size={14} />}
-                    </button>
-
-                    <div className="flex-1 grid grid-cols-1 md:grid-cols-4 items-center gap-4 cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : task.id)}>
-                      <div className="md:col-span-2">
+                  <div className="px-8 py-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                    <div className="flex items-start gap-4">
+                      <button 
+                        onClick={() => toggleComplete(task.id)} 
+                        className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all ${task.completed ? 'bg-[#3ecf8e] border-[#3ecf8e] text-black' : 'border-[#2e2e2e] hover:border-[#3ecf8e]'}`}
+                      >
+                        {task.completed && <CheckCheck size={14} />}
+                      </button>
+                      <div className="min-w-0">
                         <h3 className={`text-sm font-medium tracking-tight ${task.completed ? 'line-through text-[#666]' : 'text-[#ededed]'}`}>{task.text}</h3>
-                        <div className="flex items-center gap-3 mt-1">
-                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${task.priority === 'high' ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20' : 'bg-[#2e2e2e] text-[#666]'}`}>{task.priority.toUpperCase()}</span>
-                          <span className="text-[9px] text-[#666] flex items-center gap-1 font-mono uppercase tracking-tighter"><Calendar size={10}/> {task.dueDate}</span>
+                        <div className="flex flex-wrap items-center gap-2 mt-2 text-[10px] text-[#666] uppercase tracking-[0.18em]">
+                          <span className={`px-2 py-1 rounded-full ${task.priority === 'high' ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20' : task.priority === 'medium' ? 'bg-[#2e2e2e] text-[#a3a3a3] border border-[#2e2e2e]' : 'bg-[#111] text-[#888] border border-[#2e2e2e]'}`}>{task.priority}</span>
+                          <span className="flex items-center gap-1"><Calendar size={10} />{dueLabel}</span>
+                          <span>{subTaskLabel}</span>
+                          <span>Created {task.createdAt}</span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                         {cat && (
-                           <>
-                             <div className={`p-1.5 rounded-md ${cat.bg} ${cat.color} border ${cat.border}`}>
-                               <cat.icon size={12}/>
-                             </div>
-                             <span className="text-[10px] font-bold text-[#666] uppercase">{task.category}</span>
-                           </>
-                         )}
-                      </div>
-                      <div className="flex justify-end gap-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                    </div>
+
+                    <div className="flex items-center gap-4 justify-between md:justify-end">
+                      {cat && (
+                        <div className="flex items-center gap-2">
+                          <div className={`p-2 rounded-lg ${cat.bg} ${cat.color} border ${cat.border}`}>
+                            <cat.icon size={14}/>
+                          </div>
+                          <span className="text-[10px] font-bold text-[#999] uppercase">{task.category}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button onClick={(e) => { e.stopPropagation(); deleteSingleTask(task.id); }} className="text-[#666] hover:text-rose-500 transition-colors">
                           <Trash2 size={16} />
                         </button>
