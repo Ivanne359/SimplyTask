@@ -185,7 +185,7 @@ export default function SimplyTask() {
           <div className="md:col-span-2 bg-[#171717] border border-[#2e2e2e] rounded-xl p-6 shadow-sm">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
               <div className="flex items-center gap-5">
-                <div className={`w-14 h-14 rounded-full flex items-center justify-center border-2 transition-all ${isActive ? 'border-[#3ecf8e] text-[#3ecf8e] animate-pulse' : 'border-[#2e2e2e] text-[#666]'}`}>
+                <div className={`w-14 h-14 min-w-14 min-h-14 rounded-full flex items-center justify-center border-2 transition-all flex-shrink-0 ${isActive ? 'border-[#3ecf8e] text-[#3ecf8e] animate-pulse' : 'border-[#2e2e2e] text-[#666]'}`}>
                   <Timer size={24} />
                 </div>
                 <div>
