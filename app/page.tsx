@@ -312,7 +312,7 @@ export default function SimplyTask() {
                     <div className="flex items-start gap-4">
                       <button 
                         onClick={() => toggleComplete(task.id)} 
-                        className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all ${task.completed ? 'bg-[#3ecf8e] border-[#3ecf8e] text-black' : 'border-[#2e2e2e] hover:border-[#3ecf8e]'}`}
+                        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${task.completed ? 'bg-[#3ecf8e] border-[#3ecf8e] text-black' : 'border-[#2e2e2e] hover:border-[#3ecf8e]'}`}
                       >
                         {task.completed && <CheckCheck size={14} />}
                       </button>
@@ -354,7 +354,7 @@ export default function SimplyTask() {
                             setTasks(prev => prev.map(t => t.id === task.id ? {
                               ...t, subTasks: t.subTasks.map(s => s.id === st.id ? {...s, completed: !s.completed} : s)
                             } : t))
-                          }} className={`w-4 h-4 rounded border flex items-center justify-center ${st.completed ? 'bg-[#3ecf8e] border-[#3ecf8e] text-black' : 'border-[#2e2e2e]'}`}>
+                          }} className={`w-4 h-4 rounded-full border flex items-center justify-center ${st.completed ? 'bg-[#3ecf8e] border-[#3ecf8e] text-black' : 'border-[#2e2e2e]'}`}>
                             {st.completed && <CheckCheck size={10} />}
                           </button>
                           <span className={`text-xs ${st.completed ? 'line-through text-[#444]' : 'text-[#999]'}`}>{st.text}</span>
